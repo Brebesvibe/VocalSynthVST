@@ -1,13 +1,7 @@
 #pragma once
 #include <juce_audio_processors/juce_audio_processors.h>
+#include "PianoRollComponent.h"
 #include <vector>
-
-struct VocalNote {
-    int midiNote;        // 0 - 127 (misal 60 = C4)
-    double startBeat;    // Posisi awal dalam ketukan
-    double lengthBeats;  // Panjang not
-    juce::String lyric;  // Teks lirik / suku kata
-};
 
 class VocalSynthAudioProcessor : public juce::AudioProcessor
 {
