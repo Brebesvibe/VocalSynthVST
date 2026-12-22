@@ -1,107 +1,215 @@
 #include "PianoRollComponent.h"
 
-PianoRollComponent::PianoRollComponent() {
-    // Contoh awal biar langsung terlihat saat VST dibuka
-    notes.push_back({60, 0.0, 1.0, "a"});
-    notes.push_back({62, 1.0, 1.0, "ku"});
-    notes.push_back({64, 2.0, 2.0, "nya"});
+PianoRollComponent::PianoRollComponent()
+{
+    addChildComponent (lyricEditor);
+    lyricEditor.setJustification (juce::Justification::centredLeft);
+    lyricEditor.setColour (juce::TextEditor::backgroundColourId, juce::Colour (0xff1e1e2e));
+    lyricEditor.setColour (juce::TextEditor::textColourId, juce::Colours::white);
+    lyricEditor.setColour (juce::TextEditor::outlineColourId, juce::Colour (0xff5ca9ff));
+    lyricEditor.onReturnKey = [this]() { finishEditingLyric(); };
+    lyricEditor.onFocusLost = [this]() { finishEditingLyric(); };
 
-    lyricEditor.setMultiLine(false);
-    lyricEditor.setReturnKeyStartsNewLine(false);
-    lyricEditor.onReturnKey = [this]() { commitLyricEdit(); };
-    lyricEditor.onFocusLost = [this]() { commitLyricEdit(); };
-    addChildComponent(lyricEditor);
+    // Refresh tampilan ~30 fps agar garis playhead bergerak mulus
+    startTimerHz (30);
 }
 
-void PianoRollComponent::paint(juce::Graphics& g) {
-    g.fillAll(juce::Colour(0xff1e1e24));
+PianoRollComponent::~PianoRollComponent()
+{
+    stopTimer();
+}
 
-    int numRows = highestMidiNote - lowestMidiNote + 1;
-    int totalWidth = getWidth();
+void PianoRollComponent::timerCallback()
+{
+    repaint();
+}
 
-    // Gambar grid horizontal (tuts piano)
-    for (int i = 0; i < numRows; ++i) {
-        int midi = highestMidiNote - i;
-        int y = i * noteHeight;
-        int pitchClass = midi % 12;
-        bool isBlackKey = (pitchClass == 1 || pitchClass == 3 || pitchClass == 6 || pitchClass == 8 || pitchClass == 10);
+void PianoRollComponent::setNotes (const std::vector<VocalNote>& newNotes)
+{
+    notes = newNotes;
+    repaint();
+}
 
-        g.setColour(isBlackKey ? juce::Colour(0xff26262e) : juce::Colour(0xff2e2e38));
-        g.fillRect(0, y, totalWidth, noteHeight);
+bool PianoRollComponent::isBlackKey (int midiNote) const
+{
+    int semitone = midiNote % 12;
+    return (semitone == 1 || semitone == 3 || semitone == 6 || semitone == 8 || semitone == 10);
+}
 
-        g.setColour(juce::Colour(0xff3c3c48));
-        g.drawHorizontalLine(y + noteHeight, 0.0f, (float)totalWidth);
+juce::String PianoRollComponent::getNoteName (int midiNote) const
+{
+    static const char* names[12] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
+    int octave = (midiNote / 12) - 1;
+    return juce::String (names[midiNote % 12]) + juce::String (octave);
+}
+
+juce::Rectangle<float> PianoRollComponent::getNoteRect (const VocalNote& note) const
+{
+    float gridWidth = static_cast<float> (getWidth() - keyWidth);
+    float rowHeight = static_cast<float> (getHeight()) / numRows;
+
+    float x = keyWidth + static_cast<float> ((note.startBeat / totalBeats) * gridWidth);
+    float w = static_cast<float> ((note.lengthBeats / totalBeats) * gridWidth);
+    int rowIndex = maxMidi - note.midiNote;
+    float y = rowIndex * rowHeight;
+
+    return { x, y + 1.0f, w - 1.0f, rowHeight - 2.0f };
+}
+
+void PianoRollComponent::paint (juce::Graphics& g)
+{
+    auto bounds = getLocalBounds().toFloat();
+    float gridWidth = bounds.getWidth() - keyWidth;
+    float rowHeight = bounds.getHeight() / numRows;
+
+    // 1. Background grid
+    g.fillAll (juce::Colour (0xff23242d));
+
+    // 2. Gambar baris grid & tuts piano di sisi kiri
+    for (int i = 0; i < numRows; ++i)
+    {
+        int midiNote = maxMidi - i;
+        float y = i * rowHeight;
+        bool black = isBlackKey (midiNote);
+
+        // Baris grid
+        g.setColour (black ? juce::Colour (0xff1d1e26) : juce::Colour (0xff282a36));
+        g.fillRect (static_cast<float> (keyWidth), y, gridWidth, rowHeight);
+
+        g.setColour (juce::Colour (0xff343746));
+        g.drawHorizontalLine (static_cast<int> (y), static_cast<float> (keyWidth), bounds.getWidth());
+
+        // Tuts piano kiri
+        g.setColour (black ? juce::Colour (0xff181920) : juce::Colour (0xffeaecef));
+        g.fillRect (0.0f, y, static_cast<float> (keyWidth - 1), rowHeight);
+
+        g.setColour (juce::Colour (0xff44475a));
+        g.drawRect (0.0f, y, static_cast<float> (keyWidth), rowHeight, 0.5f);
+
+        // Label nama nada (C3, C4, C5, dan not putih)
+        if (midiNote % 12 == 0 || !black)
+        {
+            g.setColour (black ? juce::Colours::lightgrey : juce::Colour (0xff222222));
+            g.setFont (midiNote % 12 == 0 ? 11.0f : 9.5f);
+            g.drawText (getNoteName (midiNote),
+                        4, static_cast<int> (y), keyWidth - 8, static_cast<int> (rowHeight),
+                        juce::Justification::centredRight);
+        }
     }
 
-    // Gambar grid vertikal (beat)
-    for (int x = 0; x < totalWidth; x += pixelsPerBeat) {
-        g.setColour(juce::Colour(0xff444454));
-        g.drawVerticalLine(x, 0.0f, (float)getHeight());
+    // 3. Garis vertikal ketukan (grid beat & subdivisi)
+    for (int b = 0; b <= static_cast<int> (totalBeats * 2); ++b)
+    {
+        float x = keyWidth + (static_cast<float> (b) / (totalBeats * 2.0f)) * gridWidth;
+        bool isFullBeat = (b % 2 == 0);
+        g.setColour (isFullBeat ? juce::Colour (0xff4a4f63) : juce::Colour (0xff2f3240));
+        g.drawVerticalLine (static_cast<int> (x), 0.0f, bounds.getHeight());
     }
 
-    // Gambar batang nada MIDI + teks lirik
-    for (const auto& note : notes) {
-        auto bounds = getNoteBounds(note);
-        g.setColour(juce::Colour(0xff4f9cff));
-        g.fillRoundedRectangle(bounds.toFloat(), 4.0f);
+    // 4. Gambar batang not + teks lirik
+    for (size_t i = 0; i < notes.size(); ++i)
+    {
+        auto rect = getNoteRect (notes[i]);
+        g.setColour (juce::Colour (0xff4f9eff));
+        g.fillRoundedRectangle (rect, 3.0f);
 
-        g.setColour(juce::Colours::white);
-        g.drawRoundedRectangle(bounds.toFloat(), 4.0f, 1.0f);
-        g.setFont(13.0f);
-        g.drawText(note.lyric, bounds.reduced(4, 0), juce::Justification::centredLeft, true);
+        g.setColour (juce::Colour (0xff2255aa));
+        g.drawRoundedRectangle (rect, 3.0f, 1.0f);
+
+        g.setColour (juce::Colours::white);
+        g.setFont (12.0f);
+        g.drawText (notes[i].lyric, rect.reduced (4.0f, 0.0f), juce::Justification::centredLeft, true);
+    }
+
+    // 5. Garis playhead berjalan dari FL Studio
+    if (getPlayheadBeat != nullptr)
+    {
+        double beat = getPlayheadBeat();
+        float playX = keyWidth + static_cast<float> ((beat / totalBeats) * gridWidth);
+
+        bool playing = (isPlayingCallback != nullptr) ? isPlayingCallback() : false;
+        g.setColour (playing ? juce::Colour (0xff00ff99) : juce::Colour (0xffffaa00));
+        g.drawVerticalLine (static_cast<int> (playX), 0.0f, bounds.getHeight());
+        g.fillRect (playX - 1.0f, 0.0f, 2.5f, bounds.getHeight());
     }
 }
 
 void PianoRollComponent::resized() {}
 
-juce::Rectangle<int> PianoRollComponent::getNoteBounds(const VocalNote& note) const {
-    int row = highestMidiNote - note.midiNote;
-    int x = static_cast<int>(note.startBeat * pixelsPerBeat);
-    int y = row * noteHeight + 1;
-    int w = static_cast<int>(note.lengthBeats * pixelsPerBeat) - 2;
-    return { x, y, w, noteHeight - 2 };
-}
+void PianoRollComponent::mouseDown (const juce::MouseEvent& e)
+{
+    if (editingNoteIndex >= 0)
+        finishEditingLyric();
 
-int PianoRollComponent::findNoteIndexAt(juce::Point<int> pos) const {
-    for (int i = 0; i < (int)notes.size(); ++i) {
-        if (getNoteBounds(notes[i]).contains(pos))
-            return i;
+    // Klik kanan pada not untuk menghapus
+    if (e.mods.isRightButtonDown())
+    {
+        for (int i = static_cast<int> (notes.size()) - 1; i >= 0; --i)
+        {
+            if (getNoteRect (notes[i]).contains (e.position))
+            {
+                notes.erase (notes.begin() + i);
+                if (onNotesChanged != nullptr)
+                    onNotesChanged (notes);
+                repaint();
+                return;
+            }
+        }
+        return;
     }
-    return -1;
+
+    // Klik kiri di area kosong grid untuk menambah not baru (snap setengah beat)
+    if (e.x > keyWidth)
+    {
+        for (const auto& note : notes)
+        {
+            if (getNoteRect (note).contains (e.position))
+                return; // Klik di atas not yang sudah ada
+        }
+
+        float gridWidth = static_cast<float> (getWidth() - keyWidth);
+        float rowHeight = static_cast<float> (getHeight()) / numRows;
+
+        int rowIndex = static_cast<int> (e.y / rowHeight);
+        int midiNote = juce::jlimit (minMidi, maxMidi, maxMidi - rowIndex);
+
+        double rawBeat = ((e.x - keyWidth) / gridWidth) * totalBeats;
+        double snappedBeat = std::floor (rawBeat * 2.0) / 2.0;
+
+        notes.push_back ({ midiNote, snappedBeat, 0.5, "la" });
+        if (onNotesChanged != nullptr)
+            onNotesChanged (notes);
+        repaint();
+    }
 }
 
-void PianoRollComponent::mouseDown(const juce::MouseEvent& event) {
-    if (event.mods.isLeftButtonDown() && findNoteIndexAt(event.getPosition()) == -1) {
-        // Klik di area kosong -> tambah not baru
-        int row = event.y / noteHeight;
-        int midi = highestMidiNote - row;
-        double beat = std::floor(event.x / (double)pixelsPerBeat);
-
-        if (midi >= lowestMidiNote && midi <= highestMidiNote) {
-            notes.push_back({midi, beat, 1.0, "la"});
-            repaint();
+void PianoRollComponent::mouseDoubleClick (const juce::MouseEvent& e)
+{
+    for (int i = 0; i < static_cast<int> (notes.size()); ++i)
+    {
+        auto rect = getNoteRect (notes[i]);
+        if (rect.contains (e.position))
+        {
+            editingNoteIndex = i;
+            lyricEditor.setText (notes[i].lyric, false);
+            lyricEditor.setBounds (rect.toNearestInt());
+            lyricEditor.setVisible (true);
+            lyricEditor.grabKeyboardFocus();
+            lyricEditor.selectAll();
+            return;
         }
     }
 }
 
-void PianoRollComponent::mouseDoubleClick(const juce::MouseEvent& event) {
-    int idx = findNoteIndexAt(event.getPosition());
-    if (idx != -1) {
-        editingNoteIndex = idx;
-        auto bounds = getNoteBounds(notes[idx]);
-        lyricEditor.setBounds(bounds);
-        lyricEditor.setText(notes[idx].lyric, false);
-        lyricEditor.setVisible(true);
-        lyricEditor.grabKeyboardFocus();
-        lyricEditor.selectAll();
-    }
-}
-
-void PianoRollComponent::commitLyricEdit() {
-    if (editingNoteIndex >= 0 && editingNoteIndex < (int)notes.size()) {
+void PianoRollComponent::finishEditingLyric()
+{
+    if (editingNoteIndex >= 0 && editingNoteIndex < static_cast<int> (notes.size()))
+    {
         notes[editingNoteIndex].lyric = lyricEditor.getText();
+        if (onNotesChanged != nullptr)
+            onNotesChanged (notes);
     }
-    lyricEditor.setVisible(false);
     editingNoteIndex = -1;
+    lyricEditor.setVisible (false);
     repaint();
 }
