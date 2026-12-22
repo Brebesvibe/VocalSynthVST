@@ -2,6 +2,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "PianoRollComponent.h"
 #include <vector>
+#include <atomic>
 
 class VocalSynthAudioProcessor : public juce::AudioProcessor
 {
@@ -42,6 +43,10 @@ public:
     // Data not MIDI yang dipakai bareng oleh UI Piano Roll & Audio Engine
     std::vector<VocalNote> notes;
     juce::CriticalSection notesLock;
+
+    // Posisi playhead (dalam beat 0.0 - 4.0) untuk digambar di UI
+    std::atomic<double> currentPlayheadBeat { 0.0 };
+    std::atomic<bool> isPlayingState { false };
 
 private:
     double currentSampleRate = 44100.0;
