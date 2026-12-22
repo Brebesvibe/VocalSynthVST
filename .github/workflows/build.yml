@@ -1,0 +1,25 @@
+name: Build VocalSynth VST3
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure CMake
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build VST3
+        run: cmake --build build --config Release --target VocalSynthVST_VST3
+
+      - name: Upload VST3 Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: VocalSynthVST-Windows
+          path: build/VocalSynthVST_artefacts/Release/VST3/VocalSynthVST.vst3
