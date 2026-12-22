@@ -50,21 +50,37 @@ void VocalSynthAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
     buffer.clear();
 
     // Baca posisi playhead dan tempo dari FL Studio
-    auto* playHead = getPlayHead();
-    if (playHead == nullptr)
+    auto* ph = getPlayHead();
+    if (ph == nullptr)
+    {
+        isPlayingState.store(false);
         return;
+    }
 
-    auto positionOpt = playHead->getPosition();
+    auto positionOpt = ph->getPosition();
     if (!positionOpt.hasValue() || !positionOpt->getIsPlaying())
+    {
+        isPlayingState.store(false);
         return;
+    }
 
     auto ppqOpt = positionOpt->getPpqPosition();
     if (!ppqOpt.hasValue())
+    {
+        isPlayingState.store(false);
         return;
+    }
+
+    isPlayingState.store(true);
 
     double currentPpq = *ppqOpt;
     double bpm = positionOpt->getBpm().orFallback(120.0);
     double beatsPerSample = (bpm / 60.0) / currentSampleRate;
+
+    // Kirim posisi playhead (0.0 - 4.0 beat) ke UI
+    double loopHead = std::fmod(currentPpq, 4.0);
+    if (loopHead < 0.0) loopHead += 4.0;
+    currentPlayheadBeat.store(loopHead);
 
     const int numSamples = buffer.getNumSamples();
     const int numChannels = buffer.getNumChannels();
@@ -79,7 +95,6 @@ void VocalSynthAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
     for (int sample = 0; sample < numSamples; ++sample)
     {
         double samplePpq = currentPpq + (sample * beatsPerSample);
-        // Loop per 4 beat (1 bar) untuk pengetesan awal Fase 2
         double loopPpq = std::fmod(samplePpq, 4.0);
         if (loopPpq < 0.0) loopPpq += 4.0;
 
