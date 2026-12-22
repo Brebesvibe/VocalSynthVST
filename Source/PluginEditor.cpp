@@ -4,59 +4,93 @@
 VocalSynthAudioProcessorEditor::VocalSynthAudioProcessorEditor (VocalSynthAudioProcessor& p)
     : AudioProcessorEditor (&p), audioProcessor (p)
 {
-    loadVocalButton.onClick = [this] { openVocalFileChooser(); };
-    addAndMakeVisible (loadVocalButton);
+    setSize (820, 480);
 
-    statusLabel.setText ("No vocal sample loaded", juce::dontSendNotification);
-    statusLabel.setColour (juce::Label::textColourId, juce::Colours::lightgrey);
-    addAndMakeVisible (statusLabel);
+    // Judul UI
+    titleLabel.setText ("VocalSynthVST - Phase 3 (Live Sync + Piano Keys)", juce::dontSendNotification);
+    titleLabel.setFont (juce::Font (18.0f, juce::Font::bold));
+    titleLabel.setColour (juce::Label::textColourId, juce::Colours::white);
+    addAndMakeVisible (titleLabel);
 
-    pianoRoll.setSize (1600, 37 * 22);
-    pianoRollViewport.setViewedComponent (&pianoRoll, false);
-    pianoRollViewport.setScrollBarsShown (true, true);
-    addAndMakeVisible (pianoRollViewport);
-
-    setSize (900, 560);
-}
-
-VocalSynthAudioProcessorEditor::~VocalSynthAudioProcessorEditor()
-{
-}
-
-void VocalSynthAudioProcessorEditor::openVocalFileChooser()
-{
-    fileChooser = std::make_unique<juce::FileChooser> (
-        "Select Vocal Reference Sample (.wav)",
-        juce::File{},
-        "*.wav;*.mp3;*.flac"
+    // Info status sampel vokal
+    sampleStatusLabel.setText (
+        audioProcessor.loadedVocalSampleFile.existsAsFile()
+            ? "Loaded: " + audioProcessor.loadedVocalSampleFile.getFileName()
+            : "No vocal sample loaded",
+        juce::dontSendNotification
     );
+    sampleStatusLabel.setFont (juce::Font (13.0f));
+    sampleStatusLabel.setColour (juce::Label::textColourId, juce::Colours::lightgrey);
+    addAndMakeVisible (sampleStatusLabel);
 
-    auto chooserFlags = juce::FileBrowserComponent::openMode
-                      | juce::FileBrowserComponent::canSelectFiles;
-
-    fileChooser->launchAsync (chooserFlags, [this] (const juce::FileChooser& fc)
+    // Tombol load vocal sample (.wav)
+    loadSampleButton.setButtonText ("Load Vocal Sample (.wav)");
+    loadSampleButton.onClick = [this]()
     {
-        auto file = fc.getResult();
-        if (file.existsAsFile())
+        fileChooser = std::make_unique<juce::FileChooser> (
+            "Select a Vocal Sample (.wav)",
+            juce::File {},
+            "*.wav"
+        );
+
+        auto chooserFlags = juce::FileBrowserComponent::openMode
+                          | juce::FileBrowserComponent::canSelectFiles;
+
+        fileChooser->launchAsync (chooserFlags, [this] (const juce::FileChooser& fc)
         {
-            audioProcessor.loadedVocalSampleFile = file;
-            statusLabel.setText ("Loaded: " + file.getFileName(), juce::dontSendNotification);
-        }
-    });
+            auto file = fc.getResult();
+            if (file.existsAsFile())
+            {
+                audioProcessor.loadedVocalSampleFile = file;
+                sampleStatusLabel.setText ("Loaded: " + file.getFileName(), juce::dontSendNotification);
+            }
+        });
+    };
+    addAndMakeVisible (loadSampleButton);
+
+    // Kirim not awal dari processor ke UI Piano Roll
+    {
+        const juce::ScopedLock sl (audioProcessor.notesLock);
+        pianoRoll.setNotes (audioProcessor.notes);
+    }
+
+    // Callback: setiap UI diubah, langsung update ke audio engine
+    pianoRoll.onNotesChanged = [this] (const std::vector<VocalNote>& updatedNotes)
+    {
+        const juce::ScopedLock sl (audioProcessor.notesLock);
+        audioProcessor.notes = updatedNotes;
+    };
+
+    // Callback: ambil posisi playhead & status play dari FL Studio
+    pianoRoll.getPlayheadBeat = [this]()
+    {
+        return audioProcessor.currentPlayheadBeat.load();
+    };
+
+    pianoRoll.isPlayingCallback = [this]()
+    {
+        return audioProcessor.isPlayingState.load();
+    };
+
+    addAndMakeVisible (pianoRoll);
 }
+
+VocalSynthAudioProcessorEditor::~VocalSynthAudioProcessorEditor() {}
 
 void VocalSynthAudioProcessorEditor::paint (juce::Graphics& g)
 {
-    g.fillAll (juce::Colour (0xff16161b));
-
-    g.setColour (juce::Colours::white);
-    g.setFont (18.0f);
-    g.drawText ("VocalSynthVST - Phase 1 (Piano Roll + Lyrics)", 16, 10, 420, 30, juce::Justification::centredLeft);
+    g.fillAll (juce::Colour (0xff1a1b24));
 }
 
 void VocalSynthAudioProcessorEditor::resized()
 {
-    loadVocalButton.setBounds (getWidth() - 220, 12, 204, 28);
-    statusLabel.setBounds (16, 42, getWidth() - 32, 22);
-    pianoRollViewport.setBounds (16, 72, getWidth() - 32, getHeight() - 88);
+    auto area = getLocalBounds().reduced (14);
+
+    auto topBar = area.removeFromTop (52);
+    loadSampleButton.setBounds (topBar.removeFromRight (200).reduced (0, 6));
+    titleLabel.setBounds (topBar.removeFromTop (28));
+    sampleStatusLabel.setBounds (topBar);
+
+    area.removeFromTop (8);
+    pianoRoll.setBounds (area);
 }
