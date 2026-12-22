@@ -15,14 +15,12 @@ public:
 private:
     VocalSynthAudioProcessor& audioProcessor;
 
-    juce::TextButton loadVocalButton { "Load Vocal Sample (.wav)" };
-    juce::Label statusLabel;
-    PianoRollComponent pianoRoll;
-    juce::Viewport pianoRollViewport;
-
+    juce::Label titleLabel;
+    juce::Label sampleStatusLabel;
+    juce::TextButton loadSampleButton;
     std::unique_ptr<juce::FileChooser> fileChooser;
 
-    void openVocalFileChooser();
+    PianoRollComponent pianoRoll;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (VocalSynthAudioProcessorEditor)
 };
