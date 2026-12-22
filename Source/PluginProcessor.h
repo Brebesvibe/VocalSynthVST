@@ -1,5 +1,13 @@
 #pragma once
 #include <juce_audio_processors/juce_audio_processors.h>
+#include <vector>
+
+struct VocalNote {
+    int midiNote;        // 0 - 127 (misal 60 = C4)
+    double startBeat;    // Posisi awal dalam ketukan
+    double lengthBeats;  // Panjang not
+    juce::String lyric;  // Teks lirik / suku kata
+};
 
 class VocalSynthAudioProcessor : public juce::AudioProcessor
 {
@@ -35,9 +43,15 @@ public:
     void getStateInformation (juce::MemoryBlock& destData) override;
     void setStateInformation (const void* data, int sizeInBytes) override;
 
-    // Tempat menyimpan nama file sample vokal referensi yang di-upload user
     juce::File loadedVocalSampleFile;
 
+    // Data not MIDI yang dipakai bareng oleh UI Piano Roll & Audio Engine
+    std::vector<VocalNote> notes;
+    juce::CriticalSection notesLock;
+
 private:
+    double currentSampleRate = 44100.0;
+    double currentPhase = 0.0;
+
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (VocalSynthAudioProcessor)
 };
