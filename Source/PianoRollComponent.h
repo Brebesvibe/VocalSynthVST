@@ -1,6 +1,7 @@
 #pragma once
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <vector>
+#include <functional>
 
 struct VocalNote {
     int midiNote;        // 0 - 127 (misal 60 = C4)
@@ -9,30 +10,41 @@ struct VocalNote {
     juce::String lyric;  // Teks lirik / suku kata
 };
 
-class PianoRollComponent : public juce::Component {
+class PianoRollComponent : public juce::Component,
+                           public juce::Timer
+{
 public:
     PianoRollComponent();
-    void paint(juce::Graphics& g) override;
+    ~PianoRollComponent() override;
+
+    void paint (juce::Graphics& g) override;
     void resized() override;
+    void mouseDown (const juce::MouseEvent& e) override;
+    void mouseDoubleClick (const juce::MouseEvent& e) override;
+    void timerCallback() override;
 
-    void mouseDown(const juce::MouseEvent& event) override;
-    void mouseDoubleClick(const juce::MouseEvent& event) override;
+    // Callback untuk sinkronisasi dengan AudioProcessor
+    std::function<void(const std::vector<VocalNote>&)> onNotesChanged;
+    std::function<double()> getPlayheadBeat;
+    std::function<bool()> isPlayingCallback;
 
-    const std::vector<VocalNote>& getNotes() const { return notes; }
+    void setNotes (const std::vector<VocalNote>& newNotes);
 
 private:
     std::vector<VocalNote> notes;
     juce::TextEditor lyricEditor;
     int editingNoteIndex = -1;
 
-    static constexpr int lowestMidiNote = 48;  // C3
-    static constexpr int highestMidiNote = 84; // C6
-    static constexpr int noteHeight = 22;
-    static constexpr int pixelsPerBeat = 80;
+    static constexpr int keyWidth = 56;       // Lebar tuts piano di kiri
+    static constexpr int minMidi = 48;        // C3
+    static constexpr int maxMidi = 72;        // C5
+    static constexpr int numRows = maxMidi - minMidi + 1;
+    static constexpr double totalBeats = 4.0; // 1 bar (4 ketukan)
 
-    juce::Rectangle<int> getNoteBounds(const VocalNote& note) const;
-    int findNoteIndexAt(juce::Point<int> pos) const;
-    void commitLyricEdit();
+    bool isBlackKey (int midiNote) const;
+    juce::String getNoteName (int midiNote) const;
+    juce::Rectangle<float> getNoteRect (const VocalNote& note) const;
+    void finishEditingLyric();
 
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(PianoRollComponent)
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PianoRollComponent)
 };
