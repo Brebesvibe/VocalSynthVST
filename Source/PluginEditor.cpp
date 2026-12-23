@@ -7,7 +7,7 @@ VocalSynthAudioProcessorEditor::VocalSynthAudioProcessorEditor (VocalSynthAudioP
     setSize (820, 480);
 
     // Judul UI
-    titleLabel.setText ("VocalSynthVST - Phase 3 (Live Sync + Piano Keys)", juce::dontSendNotification);
+    titleLabel.setText ("VocalSynthVST - Phase 5 (ONNX AI Engine)", juce::dontSendNotification);
     titleLabel.setFont (juce::Font (18.0f, juce::Font::bold));
     titleLabel.setColour (juce::Label::textColourId, juce::Colours::white);
     addAndMakeVisible (titleLabel);
@@ -15,13 +15,24 @@ VocalSynthAudioProcessorEditor::VocalSynthAudioProcessorEditor (VocalSynthAudioP
     // Info status sampel vokal
     sampleStatusLabel.setText (
         audioProcessor.loadedVocalSampleFile.existsAsFile()
-            ? "Loaded: " + audioProcessor.loadedVocalSampleFile.getFileName()
+            ? "Sample: " + audioProcessor.loadedVocalSampleFile.getFileName()
             : "No vocal sample loaded",
         juce::dontSendNotification
     );
     sampleStatusLabel.setFont (juce::Font (13.0f));
     sampleStatusLabel.setColour (juce::Label::textColourId, juce::Colours::lightgrey);
     addAndMakeVisible (sampleStatusLabel);
+
+    // Info status model AI (.onnx)
+    modelStatusLabel.setText (
+        audioProcessor.isVoiceModelLoaded()
+            ? "Model: " + audioProcessor.getLoadedModelName()
+            : "No AI model loaded",
+        juce::dontSendNotification
+    );
+    modelStatusLabel.setFont (juce::Font (13.0f));
+    modelStatusLabel.setColour (juce::Label::textColourId, juce::Colours::lightgreen);
+    addAndMakeVisible (modelStatusLabel);
 
     // Tombol load vocal sample (.wav)
     loadSampleButton.setButtonText ("Load Vocal Sample (.wav)");
@@ -42,11 +53,40 @@ VocalSynthAudioProcessorEditor::VocalSynthAudioProcessorEditor (VocalSynthAudioP
             if (file.existsAsFile())
             {
                 audioProcessor.loadedVocalSampleFile = file;
-                sampleStatusLabel.setText ("Loaded: " + file.getFileName(), juce::dontSendNotification);
+                sampleStatusLabel.setText ("Sample: " + file.getFileName(), juce::dontSendNotification);
             }
         });
     };
     addAndMakeVisible (loadSampleButton);
+
+    // Tombol load AI model (.onnx)
+    loadModelButton.setButtonText ("Load AI Model (.onnx)");
+    loadModelButton.onClick = [this]()
+    {
+        modelFileChooser = std::make_unique<juce::FileChooser> (
+            "Select an AI Voice Model (.onnx)",
+            juce::File {},
+            "*.onnx"
+        );
+
+        auto chooserFlags = juce::FileBrowserComponent::openMode
+                          | juce::FileBrowserComponent::canSelectFiles;
+
+        modelFileChooser->launchAsync (chooserFlags, [this] (const juce::FileChooser& fc)
+        {
+            auto file = fc.getResult();
+            if (file.existsAsFile())
+            {
+                bool loaded = audioProcessor.loadVoiceModel (file);
+                modelStatusLabel.setText (
+                    loaded ? "Model: " + audioProcessor.getLoadedModelName()
+                           : "Model load failed",
+                    juce::dontSendNotification
+                );
+            }
+        });
+    };
+    addAndMakeVisible (loadModelButton);
 
     // Kirim not awal dari processor ke UI Piano Roll
     {
@@ -86,10 +126,15 @@ void VocalSynthAudioProcessorEditor::resized()
 {
     auto area = getLocalBounds().reduced (14);
 
-    auto topBar = area.removeFromTop (52);
-    loadSampleButton.setBounds (topBar.removeFromRight (200).reduced (0, 6));
-    titleLabel.setBounds (topBar.removeFromTop (28));
-    sampleStatusLabel.setBounds (topBar);
+    auto topBar = area.removeFromTop (64);
+    auto buttonArea = topBar.removeFromRight (380);
+    loadModelButton.setBounds (buttonArea.removeFromRight (180).reduced (0, 12));
+    buttonArea.removeFromRight (8);
+    loadSampleButton.setBounds (buttonArea.reduced (0, 12));
+
+    titleLabel.setBounds (topBar.removeFromTop (26));
+    sampleStatusLabel.setBounds (topBar.removeFromTop (18));
+    modelStatusLabel.setBounds (topBar);
 
     area.removeFromTop (8);
     pianoRoll.setBounds (area);
