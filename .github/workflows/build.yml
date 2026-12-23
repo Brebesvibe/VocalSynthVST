@@ -7,8 +7,7 @@ on:
 
 jobs:
   build-windows:
-        runs-on: windows-2022
-
+    runs-on: windows-2022
 
     steps:
       - name: Checkout Repository
@@ -17,27 +16,22 @@ jobs:
       - name: Download ONNX Runtime (Windows x64)
         shell: pwsh
         run: |
-          $url = "https://github.com/microsoft/onnxruntime/releases/download/v1.18.0/onnxruntime-win-x64-1.18.0.zip"
+          $version = "1.19.2"
+          $url = "https://github.com/microsoft/onnxruntime/releases/download/v$version/onnxruntime-win-x64-$version.zip"
           Invoke-WebRequest -Uri $url -OutFile "onnxruntime.zip"
-          Expand-Archive -Path "onnxruntime.zip" -DestinationPath "third_party" -Force
-          Rename-Item -Path "third_party/onnxruntime-win-x64-1.18.0" -NewName "onnxruntime"
+          Expand-Archive -Path "onnxruntime.zip" -DestinationPath "temp_ort"
+          New-Item -ItemType Directory -Force -Path "third_party/onnxruntime"
+          Move-Item -Path "temp_ort/onnxruntime-win-x64-$version/*" -Destination "third_party/onnxruntime" -Force
+          Remove-Item "onnxruntime.zip", "temp_ort" -Recurse -Force
 
       - name: Configure CMake
         run: cmake -B build -G "Visual Studio 17 2022" -A x64 -DCMAKE_BUILD_TYPE=Release
 
       - name: Build VST3
-        run: cmake --build build --config Release --target VocalSynthVST_VST3
-
-      - name: Package ONNX Runtime DLL into VST3
-        shell: pwsh
-        run: |
-          $vst3Bin = "build/VocalSynthVST_artefacts/Release/VST3/VocalSynthVST.vst3/Contents/x86_64-win"
-          if (Test-Path $vst3Bin) {
-            Copy-Item "third_party/onnxruntime/lib/onnxruntime.dll" -Destination $vst3Bin -Force
-          }
+        run: cmake --build build --config Release --parallel
 
       - name: Upload VST3 Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: VocalSynthVST
-          path: build/VocalSynthVST_artefacts/Release/VST3/VocalSynthVST.vst3
+          name: VocalSynthVST-Windows
+          path: build/VocalSynthVST_artefacts/Release/VST3/
