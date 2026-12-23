@@ -1,6 +1,8 @@
 #pragma once
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "PianoRollComponent.h"
+#include "VoiceEngine.h"
+
 #include <vector>
 #include <atomic>
 
@@ -9,6 +11,9 @@ class VocalSynthAudioProcessor : public juce::AudioProcessor
 public:
     VocalSynthAudioProcessor();
     ~VocalSynthAudioProcessor() override;
+bool loadVoiceModel(const juce::File& modelFile) { return voiceEngine.loadModel(modelFile); }
+bool isVoiceModelLoaded() const { return voiceEngine.isModelLoaded(); }
+juce::String getLoadedModelName() const { return voiceEngine.getLoadedModelName(); }
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override;
@@ -51,6 +56,8 @@ public:
 private:
     double currentSampleRate = 44100.0;
     double currentPhase = 0.0;
+VoiceEngine voiceEngine;
+
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (VocalSynthAudioProcessor)
 };
