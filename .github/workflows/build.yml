@@ -9,17 +9,33 @@ jobs:
   build-windows:
     runs-on: windows-latest
     steps:
-      - name: Checkout repository
+      - name: Checkout Repository
         uses: actions/checkout@v4
 
+      - name: Download ONNX Runtime (Windows x64)
+        shell: pwsh
+        run: |
+          $url = "https://github.com/microsoft/onnxruntime/releases/download/v1.18.0/onnxruntime-win-x64-1.18.0.zip"
+          Invoke-WebRequest -Uri $url -OutFile "onnxruntime.zip"
+          Expand-Archive -Path "onnxruntime.zip" -DestinationPath "third_party" -Force
+          Rename-Item -Path "third_party/onnxruntime-win-x64-1.18.0" -NewName "onnxruntime"
+
       - name: Configure CMake
-        run: cmake -B build -DCMAKE_BUILD_TYPE=Release
+        run: cmake -B build -G "Visual Studio 17 2022" -A x64 -DCMAKE_BUILD_TYPE=Release
 
       - name: Build VST3
         run: cmake --build build --config Release --target VocalSynthVST_VST3
 
+      - name: Package ONNX Runtime DLL into VST3
+        shell: pwsh
+        run: |
+          $vst3Bin = "build/VocalSynthVST_artefacts/Release/VST3/VocalSynthVST.vst3/Contents/x86_64-win"
+          if (Test-Path $vst3Bin) {
+            Copy-Item "third_party/onnxruntime/lib/onnxruntime.dll" -Destination $vst3Bin -Force
+          }
+
       - name: Upload VST3 Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: VocalSynthVST-Windows
+          name: VocalSynthVST
           path: build/VocalSynthVST_artefacts/Release/VST3/VocalSynthVST.vst3
