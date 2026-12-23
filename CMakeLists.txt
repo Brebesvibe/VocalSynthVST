@@ -53,3 +53,12 @@ target_link_libraries(VocalSynthVST
         juce::juce_recommended_lto_flags
         juce::juce_recommended_warning_flags
 )
+
+# Link ONNX Runtime (Windows x64)
+set(ONNXRUNTIME_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/onnxruntime")
+if(EXISTS "${ONNXRUNTIME_DIR}/include")
+    target_include_directories(VocalSynthVST PRIVATE "${ONNXRUNTIME_DIR}/include")
+    target_link_libraries(VocalSynthVST PRIVATE "${ONNXRUNTIME_DIR}/lib/onnxruntime.lib")
+    target_compile_definitions(VocalSynthVST PRIVATE HAS_ONNXRUNTIME=1)
+endif()
+
