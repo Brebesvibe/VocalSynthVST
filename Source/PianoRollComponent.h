@@ -20,6 +20,7 @@ public:
     void paint (juce::Graphics& g) override;
     void resized() override;
     void mouseDown (const juce::MouseEvent& e) override;
+    void mouseUp (const juce::MouseEvent& e) override;
     void mouseDoubleClick (const juce::MouseEvent& e) override;
     void timerCallback() override;
 
@@ -27,6 +28,7 @@ public:
     std::function<void(const std::vector<VocalNote>&)> onNotesChanged;
     std::function<double()> getPlayheadBeat;
     std::function<bool()> isPlayingCallback;
+    std::function<void(int midiNote, bool isPressed)> onKeyPressed;
 
     void setNotes (const std::vector<VocalNote>& newNotes);
 
@@ -34,6 +36,7 @@ private:
     std::vector<VocalNote> notes;
     juce::TextEditor lyricEditor;
     int editingNoteIndex = -1;
+    int activeKeyMidi = -1;
 
     static constexpr int keyWidth = 56;       // Lebar tuts piano di kiri
     static constexpr int minMidi = 48;        // C3
