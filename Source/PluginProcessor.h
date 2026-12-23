@@ -11,9 +11,10 @@ class VocalSynthAudioProcessor : public juce::AudioProcessor
 public:
     VocalSynthAudioProcessor();
     ~VocalSynthAudioProcessor() override;
-bool loadVoiceModel(const juce::File& modelFile) { return voiceEngine.loadModel(modelFile); }
-bool isVoiceModelLoaded() const { return voiceEngine.isModelLoaded(); }
-juce::String getLoadedModelName() const { return voiceEngine.getLoadedModelName(); }
+
+    bool loadVoiceModel (const juce::File& modelFile) { return voiceEngine.loadModel (modelFile); }
+    bool isVoiceModelLoaded() const { return voiceEngine.isModelLoaded(); }
+    juce::String getLoadedModelName() const { return voiceEngine.getLoadedModelName(); }
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override;
@@ -53,11 +54,18 @@ juce::String getLoadedModelName() const { return voiceEngine.getLoadedModelName(
     std::atomic<double> currentPlayheadBeat { 0.0 };
     std::atomic<bool> isPlayingState { false };
 
+    // Kontrol suara dasar & transportasi internal dari UI
+    std::atomic<float> masterVolume { 0.8f };          // 0.0 - 1.0
+    std::atomic<float> formantShift { 0.0f };          // -12.0 s/d +12.0
+    std::atomic<float> pitchShiftSemitones { 0.0f };   // -12.0 s/d +12.0 semitone
+    std::atomic<bool> internalPlaying { false };       // Play/Stop internal di dalam plugin
+    std::atomic<int> previewMidiNote { -1 };           // -1 jika tidak ada tuts yang ditekan
+
 private:
     double currentSampleRate = 44100.0;
     double currentPhase = 0.0;
-VoiceEngine voiceEngine;
-
+    double internalBeat = 0.0;
+    VoiceEngine voiceEngine;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (VocalSynthAudioProcessor)
 };
