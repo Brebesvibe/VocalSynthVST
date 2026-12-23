@@ -112,7 +112,14 @@ VocalSynthAudioProcessorEditor::VocalSynthAudioProcessorEditor (VocalSynthAudioP
         return audioProcessor.isPlayingState.load();
     };
 
-    addAndMakeVisible (pianoRoll);
+    // Ukuran kanvas Piano Roll lebih besar dari jendela supaya scrollbar aktif
+    pianoRoll.setSize (1800, 960);
+
+    // Masukkan Piano Roll ke dalam Viewport agar bisa geser kanan-kiri & atas-bawah
+    pianoRollViewport.setViewedComponent (&pianoRoll, false);
+    pianoRollViewport.setScrollBarsShown (true, true);
+    pianoRollViewport.setScrollBarThickness (14);
+    addAndMakeVisible (pianoRollViewport);
 }
 
 VocalSynthAudioProcessorEditor::~VocalSynthAudioProcessorEditor() {}
@@ -137,5 +144,5 @@ void VocalSynthAudioProcessorEditor::resized()
     modelStatusLabel.setBounds (topBar);
 
     area.removeFromTop (8);
-    pianoRoll.setBounds (area);
+    pianoRollViewport.setBounds (area);
 }
