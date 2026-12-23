@@ -23,6 +23,7 @@ juce_add_plugin(VocalSynthVST
     PLUGIN_MANUFACTURER_CODE Vss1
     PLUGIN_CODE Vs01
     FORMATS VST3 Standalone
+    VST3_AUTO_MANIFEST FALSE
     PRODUCT_NAME "VocalSynthVST"
 )
 
