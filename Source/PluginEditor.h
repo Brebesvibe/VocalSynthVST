@@ -19,6 +19,10 @@ private:
     juce::Label sampleStatusLabel;
     juce::TextButton loadSampleButton;
     std::unique_ptr<juce::FileChooser> fileChooser;
+    juce::TextButton loadModelButton { "Load AI Model (.onnx)" };
+    juce::Label modelStatusLabel;
+    std::unique_ptr<juce::FileChooser> modelFileChooser;
+
 
     PianoRollComponent pianoRoll;
 
