@@ -71,6 +71,7 @@ void PianoRollComponent::paint (juce::Graphics& g)
         int midiNote = maxMidi - i;
         float y = i * rowHeight;
         bool black = isBlackKey (midiNote);
+        bool isActive = (midiNote == activeKeyMidi);
 
         // Baris grid
         g.setColour (black ? juce::Colour (0xff1d1e26) : juce::Colour (0xff282a36));
@@ -79,8 +80,12 @@ void PianoRollComponent::paint (juce::Graphics& g)
         g.setColour (juce::Colour (0xff343746));
         g.drawHorizontalLine (static_cast<int> (y), static_cast<float> (keyWidth), bounds.getWidth());
 
-        // Tuts piano kiri
-        g.setColour (black ? juce::Colour (0xff181920) : juce::Colour (0xffeaecef));
+        // Tuts piano kiri (berubah biru saat ditekan)
+        if (isActive)
+            g.setColour (juce::Colour (0xff4f9eff));
+        else
+            g.setColour (black ? juce::Colour (0xff181920) : juce::Colour (0xffeaecef));
+
         g.fillRect (0.0f, y, static_cast<float> (keyWidth - 1), rowHeight);
 
         g.setColour (juce::Colour (0xff44475a));
@@ -89,7 +94,8 @@ void PianoRollComponent::paint (juce::Graphics& g)
         // Label nama nada (C3, C4, C5, dan not putih)
         if (midiNote % 12 == 0 || !black)
         {
-            g.setColour (black ? juce::Colours::lightgrey : juce::Colour (0xff222222));
+            g.setColour (isActive ? juce::Colours::white
+                                  : (black ? juce::Colours::lightgrey : juce::Colour (0xff222222)));
             g.setFont (midiNote % 12 == 0 ? 11.0f : 9.5f);
             g.drawText (getNoteName (midiNote),
                         4, static_cast<int> (y), keyWidth - 8, static_cast<int> (rowHeight),
@@ -141,6 +147,20 @@ void PianoRollComponent::mouseDown (const juce::MouseEvent& e)
     if (editingNoteIndex >= 0)
         finishEditingLyric();
 
+    // Klik kiri di tuts piano sebelah kiri
+    if (e.x <= keyWidth && e.mods.isLeftButtonDown())
+    {
+        float rowHeight = static_cast<float> (getHeight()) / numRows;
+        int rowIndex = static_cast<int> (e.y / rowHeight);
+        int midiNote = juce::jlimit (minMidi, maxMidi, maxMidi - rowIndex);
+
+        activeKeyMidi = midiNote;
+        if (onKeyPressed != nullptr)
+            onKeyPressed (midiNote, true);
+        repaint();
+        return;
+    }
+
     // Klik kanan pada not untuk menghapus
     if (e.mods.isRightButtonDown())
     {
@@ -179,6 +199,18 @@ void PianoRollComponent::mouseDown (const juce::MouseEvent& e)
         notes.push_back ({ midiNote, snappedBeat, 0.5, "la" });
         if (onNotesChanged != nullptr)
             onNotesChanged (notes);
+        repaint();
+    }
+}
+
+void PianoRollComponent::mouseUp (const juce::MouseEvent&)
+{
+    if (activeKeyMidi >= 0)
+    {
+        int releasedMidi = activeKeyMidi;
+        activeKeyMidi = -1;
+        if (onKeyPressed != nullptr)
+            onKeyPressed (releasedMidi, false);
         repaint();
     }
 }
